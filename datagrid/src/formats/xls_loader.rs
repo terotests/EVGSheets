@@ -387,9 +387,8 @@ impl XlsLoader {
         if self.pos + 4 > n {
             return rec;
         }
-        let mut _tmp_983 = self.stream.clone();
-        rec.borrow_mut().id = SheetBytes::u16(&_tmp_983, self.pos.clone());
-        let mut __len: i64 = SheetBytes::u16(&self.stream.clone(), self.pos + 2);
+        rec.borrow_mut().id = SheetBytes::u16(&self.stream, self.pos.clone());
+        let mut __len: i64 = SheetBytes::u16(&self.stream, self.pos + 2);
         let start: i64 = self.pos + 4;
         if start + __len > n {
             __len = n - start;
@@ -400,11 +399,10 @@ impl XlsLoader {
         self.pos = start + __len;
         // CONTINUE (0x003C) pieces belong to the record before them.
         while self.pos + 4 <= n {
-            let mut _tmp_987 = self.stream.clone();
-            if SheetBytes::u16(&_tmp_987, self.pos.clone()) != 60 {
+            if SheetBytes::u16(&self.stream, self.pos.clone()) != 60 {
                 break;
             }
-            let mut clen: i64 = SheetBytes::u16(&self.stream.clone(), self.pos + 2);
+            let mut clen: i64 = SheetBytes::u16(&self.stream, self.pos + 2);
             let cs: i64 = self.pos + 4;
             if cs + clen > n {
                 clen = n - cs;
