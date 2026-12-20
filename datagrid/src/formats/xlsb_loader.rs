@@ -93,7 +93,7 @@ impl XlsbLoader {
     }
     /// One formula's text from tokens at `at` (cce, rgce, cb, rgcb), or "".
     pub fn formulaAt(&mut self, at: i64, row: i64, col: i64) -> String {
-        let cce: i64 = SheetBytes::i32(&self.data.clone(), at);
+        let cce: i64 = SheetBytes::i32(&self.data, at);
         if cce <= 0 || at + 4 + cce > self.recEnd {
             return String::new();
         }
@@ -101,7 +101,7 @@ impl XlsbLoader {
         let mut rgcb: Vec<u8> = vec![0u8; 0];
         let cb_at: i64 = at + 4 + cce;
         if cb_at + 4 <= self.recEnd {
-            let cb: i64 = SheetBytes::i32(&self.data.clone(), cb_at);
+            let cb: i64 = SheetBytes::i32(&self.data, cb_at);
             if cb > 0 && cb_at + 4 + cb <= self.recEnd {
                 rgcb = self.slice(cb_at + 4, cb);
             }
@@ -128,8 +128,7 @@ impl XlsbLoader {
         self.pos += 1;
         let mut id: i64 = b0 & 127;
         if (b0 & 128) != 0 {
-            let mut _tmp_1099 = self.data.clone();
-            let b1: i64 = SheetBytes::u8(&_tmp_1099, self.pos.clone());
+            let b1: i64 = SheetBytes::u8(&self.data, self.pos.clone());
             self.pos += 1;
             id += (b1 & 127) * 128;
         }
@@ -137,8 +136,7 @@ impl XlsbLoader {
         let mut mult: i64 = 1;
         let mut k: i64 = 0;
         while k < 4 {
-            let mut _tmp_1101 = self.data.clone();
-            let b: i64 = SheetBytes::u8(&_tmp_1101, self.pos.clone());
+            let b: i64 = SheetBytes::u8(&self.data, self.pos.clone());
             self.pos += 1;
             size += (b & 127) * mult;
             mult *= 128;
@@ -158,11 +156,11 @@ impl XlsbLoader {
     }
     /// XLWideString: a u32 count of UTF-16 units, then the units.
     pub fn wideAt(&self, at: i64) -> String {
-        let cch: i64 = SheetBytes::i32(&self.data.clone(), at);
+        let cch: i64 = SheetBytes::i32(&self.data, at);
         if cch < 0 || (at + 4) + cch * 2 > self.recEnd {
             return String::new();
         }
-        SheetBytes::utf16(&self.data.clone(), at + 4, cch, true)
+        SheetBytes::utf16(&self.data, at + 4, cch, true)
     }
     /// --- the workbook -------------------------------------------------------------
     pub fn loadBytes(&mut self, bytes: &[u8], book: &Rc<RefCell<WorkbookModel>>) -> bool {
@@ -190,8 +188,7 @@ impl XlsbLoader {
         while self.next() {
             if self.recId == 153 {
                 // BrtWbProp: bit 0 is the 1904 date system.
-                let mut _tmp_1109 = self.data.clone();
-                self.date1904 = ((SheetBytes::u8(&_tmp_1109, self.recStart.clone())) & 1) != 0;
+                self.date1904 = ((SheetBytes::u8(&self.data, self.recStart.clone())) & 1) != 0;
             }
             if self.recId == 39 {
                 // BrtName: flags, chKey, itab, then the name.
@@ -210,13 +207,13 @@ impl XlsbLoader {
             }
             if self.recId == 362 {
                 // BrtExternSheet: count, then (book, first sheet, last sheet).
-                let cnt: i64 = SheetBytes::i32(&self.data.clone(), self.recStart);
+                let cnt: i64 = SheetBytes::i32(&self.data, self.recStart);
                 let mut xi: i64 = 0;
                 while xi < cnt && self.recStart + 4 + (xi + 1) * 12 <= self.recEnd {
                     let base: i64 = self.recStart + 4 + xi * 12;
-                    let bk: i64 = SheetBytes::i32(&self.data.clone(), base);
-                    let f1: i64 = SheetBytes::i32(&self.data.clone(), base + 4);
-                    let f2: i64 = SheetBytes::i32(&self.data.clone(), base + 8);
+                    let bk: i64 = SheetBytes::i32(&self.data, base);
+                    let f1: i64 = SheetBytes::i32(&self.data, base + 4);
+                    let f2: i64 = SheetBytes::i32(&self.data, base + 8);
                     self.formula.borrow_mut().links.borrow_mut().xtiBook.push(bk);
                     self.formula.borrow_mut().links.borrow_mut().xtiFirst.push(f1);
                     self.formula.borrow_mut().links.borrow_mut().xtiLast.push(f2);
@@ -225,9 +222,8 @@ impl XlsbLoader {
             }
             if self.recId == 156 {
                 // BrtBundleSh: state, id, relationship id, name.
-                let mut _tmp_1112 = self.data.clone();
-                let state: i64 = SheetBytes::i32(&_tmp_1112, self.recStart.clone());
-                let rel_len: i64 = SheetBytes::i32(&self.data.clone(), self.recStart + 8);
+                let state: i64 = SheetBytes::i32(&self.data, self.recStart.clone());
+                let rel_len: i64 = SheetBytes::i32(&self.data, self.recStart + 8);
                 let mut rid: String = String::new();
                 let mut name_at: i64 = self.recStart + 12;
                 if rel_len >= 0 {
@@ -314,8 +310,7 @@ impl XlsbLoader {
         let mut in_xfs: bool = false;
         while self.next() {
             if self.recId == 44 {
-                let mut _tmp_1119 = self.data.clone();
-                let ifmt: i64 = SheetBytes::u16(&_tmp_1119, self.recStart.clone());
+                let ifmt: i64 = SheetBytes::u16(&self.data, self.recStart.clone());
                 self.formats.insert(ifmt, self.wideAt(self.recStart + 2));
             }
             if self.recId == 617 {
@@ -327,7 +322,7 @@ impl XlsbLoader {
             if self.recId == 47 && in_xfs {
                 // BrtXF: parent, number format, font, …
                 let st: Rc<RefCell<CellStyle>> = Rc::new(RefCell::new(CellStyle::new()));
-                let fid: i64 = SheetBytes::u16(&self.data.clone(), self.recStart + 2);
+                let fid: i64 = SheetBytes::u16(&self.data, self.recStart + 2);
                 if self.formats.contains_key(&fid) {
                     st.borrow_mut().numFmt = self.formats.get(&fid).cloned().unwrap();
                 } else {
@@ -378,8 +373,8 @@ impl XlsbLoader {
                 continue;
             }
             if (id >= 1 && id <= 11) || id == 62 {
-                let col: i64 = SheetBytes::i32(&self.data.clone(), at);
-                let xf: i64 = (SheetBytes::i32(&self.data.clone(), at + 4)) & 16777215;
+                let col: i64 = SheetBytes::i32(&self.data, at);
+                let xf: i64 = (SheetBytes::i32(&self.data, at + 4)) & 16777215;
                 let v: i64 = at + 8;
                 let mut text: String = String::new();
                 if id == 2 {
@@ -389,7 +384,7 @@ impl XlsbLoader {
                     text = XlsFormula::errorText(SheetBytes::u8(&self.data, v));
                 }
                 if id == 4 || id == 10 {
-                    if SheetBytes::u8(&self.data.clone(), v) != 0 {
+                    if SheetBytes::u8(&self.data, v) != 0 {
                         text = "TRUE".to_string();
                     } else {
                         text = "FALSE".to_string();
@@ -405,7 +400,7 @@ impl XlsbLoader {
                     text = self.wideAt(v + 1);
                 }
                 if id == 7 {
-                    let si: i64 = SheetBytes::i32(&self.data.clone(), v);
+                    let si: i64 = SheetBytes::i32(&self.data, v);
                     if si >= 0 && si < (self.sst.len() as i64) {
                         text = self.sst[si as usize].clone();
                     }
@@ -416,7 +411,7 @@ impl XlsbLoader {
                     // The value, then grbitFlags (2 bytes), then the tokens.
                     let mut after: i64 = v + 1;
                     if id == 8 {
-                        after = (v + 4) + SheetBytes::i32(&self.data.clone(), v) * 2;
+                        after = (v + 4) + SheetBytes::i32(&self.data, v) * 2;
                     }
                     if id == 9 {
                         after = v + 8;
@@ -443,11 +438,11 @@ impl XlsbLoader {
             }
             if id == 425 {
                 // BrtShrFmla: the range it covers, then the shared tokens.
-                let sr0: i64 = SheetBytes::i32(&self.data.clone(), at);
-                let sr1: i64 = SheetBytes::i32(&self.data.clone(), at + 4);
-                let sc0: i64 = SheetBytes::i32(&self.data.clone(), at + 8);
-                let sc1: i64 = SheetBytes::i32(&self.data.clone(), at + 12);
-                let scce: i64 = SheetBytes::i32(&self.data.clone(), at + 16);
+                let sr0: i64 = SheetBytes::i32(&self.data, at);
+                let sr1: i64 = SheetBytes::i32(&self.data, at + 4);
+                let sc0: i64 = SheetBytes::i32(&self.data, at + 8);
+                let sc1: i64 = SheetBytes::i32(&self.data, at + 12);
+                let scce: i64 = SheetBytes::i32(&self.data, at + 16);
                 if scce > 0 && at + 20 + scce <= self.recEnd {
                     self.shRange.push(sr0);
                     self.shRange.push(sr1);
@@ -457,7 +452,7 @@ impl XlsbLoader {
                     let mut srgcb: Vec<u8> = vec![0u8; 0];
                     let scb_at: i64 = at + 20 + scce;
                     if scb_at + 4 <= self.recEnd {
-                        let scb: i64 = SheetBytes::i32(&self.data.clone(), scb_at);
+                        let scb: i64 = SheetBytes::i32(&self.data, scb_at);
                         if scb > 0 && scb_at + 4 + scb <= self.recEnd {
                             srgcb = self.slice(scb_at + 4, scb);
                         }
@@ -468,10 +463,10 @@ impl XlsbLoader {
             }
             if id == 176 {
                 // BrtMergeCell: first row, last row, first column, last column.
-                let r0: i64 = SheetBytes::i32(&self.data.clone(), at);
-                let r1: i64 = SheetBytes::i32(&self.data.clone(), at + 4);
-                let c0: i64 = SheetBytes::i32(&self.data.clone(), at + 8);
-                let c1: i64 = SheetBytes::i32(&self.data.clone(), at + 12);
+                let r0: i64 = SheetBytes::i32(&self.data, at);
+                let r1: i64 = SheetBytes::i32(&self.data, at + 4);
+                let c0: i64 = SheetBytes::i32(&self.data, at + 8);
+                let c1: i64 = SheetBytes::i32(&self.data, at + 12);
                 if (((r0 >= 0 && r1 >= r0) && c0 >= 0) && c1 >= c0) && c1 < 16384 {
                     self.ensure(sheet, r1, c1);
                     sheet.borrow_mut().addMerge(r0, c0, r1, c1);
@@ -481,10 +476,10 @@ impl XlsbLoader {
             if id == 60 {
                 // BrtColInfo: first, last, width in 1/256 characters, style,
                 // flags (bit 0 hidden).
-                let cf: i64 = SheetBytes::i32(&self.data.clone(), at);
-                let mut cl: i64 = SheetBytes::i32(&self.data.clone(), at + 4);
-                let w: i64 = SheetBytes::i32(&self.data.clone(), at + 8);
-                let flags: i64 = SheetBytes::u16(&self.data.clone(), at + 16);
+                let cf: i64 = SheetBytes::i32(&self.data, at);
+                let mut cl: i64 = SheetBytes::i32(&self.data, at + 4);
+                let w: i64 = SheetBytes::i32(&self.data, at + 8);
+                let flags: i64 = SheetBytes::u16(&self.data, at + 16);
                 if cl > 1023 {
                     cl = 1023;
                 }
